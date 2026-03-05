@@ -1,0 +1,160 @@
+{
+    "name": "GHL -> Vapi Voice Agent",
+    "nodes": [
+        {
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "ghl-trigger",
+                "options": {}
+            },
+            "name": "GHL Webhook (Trigger Call)",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 1,
+            "position": [
+                0,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://api.vapi.ai/call/phone",
+                "sendHeaders": true,
+                "headerParameters": {
+                    "parameters": [
+                        {
+                            "name": "Authorization",
+                            "value": "Bearer YOUR_VAPI_PRIVATE_API_KEY"
+                        }
+                    ]
+                },
+                "sendBody": true,
+                "bodyParameters": {
+                    "parameters": [
+                        {
+                            "name": "phoneNumberId",
+                            "value": "YOUR_VAPI_PHONE_NUMBER_ID"
+                        },
+                        {
+                            "name": "customer.number",
+                            "value": "={{$json.body.phone}}"
+                        },
+                        {
+                            "name": "assistantId",
+                            "value": "YOUR_VAPI_ASSISTANT_ID"
+                        },
+                        {
+                            "name": "assistantOverrides.serverUrl",
+                            "value": "https://YOUR_N8N_DOMAIN/webhook/vapi-report?contact_id={{$json.body.contact_id}}"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "name": "Vapi HTTP Request",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 3,
+            "position": [
+                220,
+                0
+            ]
+        },
+        {
+            "parameters": {
+                "httpMethod": "POST",
+                "path": "vapi-report",
+                "options": {}
+            },
+            "name": "Vapi Webhook (Report)",
+            "type": "n8n-nodes-base.webhook",
+            "typeVersion": 1,
+            "position": [
+                0,
+                200
+            ]
+        },
+        {
+            "parameters": {
+                "conditions": {
+                    "boolean": [
+                        {
+                            "value1": "={{$json.body.message.call.structuredData.attendanceConfirmed}}",
+                            "value2": true
+                        }
+                    ],
+                    "string": [
+                        {
+                            "value1": "={{$json.body.message.type}}",
+                            "value2": "end-of-call-report"
+                        }
+                    ]
+                }
+            },
+            "name": "If Attendance Confirmed",
+            "type": "n8n-nodes-base.if",
+            "typeVersion": 1,
+            "position": [
+                220,
+                200
+            ]
+        },
+        {
+            "parameters": {
+                "resource": "contact",
+                "operation": "addTag",
+                "contactId": "={{$node[\"Vapi Webhook (Report)\"].json.query.contact_id}}",
+                "tags": [
+                    "action-confirmedattendance-bebankpreview"
+                ]
+            },
+            "name": "HighLevel (Add Tag)",
+            "type": "n8n-nodes-base.highLevel",
+            "typeVersion": 1,
+            "position": [
+                460,
+                180
+            ],
+            "credentials": {
+                "highLevelApi": {
+                    "id": "YOUR_CREDENTIAL_ID",
+                    "name": "HighLevel account"
+                }
+            }
+        }
+    ],
+    "connections": {
+        "GHL Webhook (Trigger Call)": {
+            "main": [
+                [
+                    {
+                        "node": "Vapi HTTP Request",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Vapi Webhook (Report)": {
+            "main": [
+                [
+                    {
+                        "node": "If Attendance Confirmed",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "If Attendance Confirmed": {
+            "main": [
+                [
+                    {
+                        "node": "HighLevel (Add Tag)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    }
+}
